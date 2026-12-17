@@ -1,0 +1,79 @@
+import os
+import sqlite3
+import random
+import time
+
+from telegram import Update
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    MessageHandler,
+    ContextTypes,
+    filters
+)
+
+TOKEN = os.getenv("BOT_TOKEN", "").strip()
+DB = "jikoo.sqlite3"
+
+START_BALANCE = 100_000_000
+
+
+def connect():
+    return sqlite3.connect(DB)
+
+
+def setup():
+    with connect() as db:
+        db.execute("""
+        CREATE TABLE IF NOT EXISTS players (
+            uid INTEGER PRIMARY KEY,
+            name TEXT,
+            balance INTEGER DEFAULT 100000000,
+            total_earned INTEGER DEFAULT 0,
+            xp INTEGER DEFAULT 0,
+            level INTEGER DEFAULT 1,
+            last_jik INTEGER DEFAULT 0
+        )
+        """)
+
+
+def get_player(user):
+    with connect() as db:
+        db.execute("""
+        INSERT OR IGNORE INTO players (uid, name)
+        VALUES (?, ?)
+        """, (user.id, user.first_name))
+
+        db.execute(
+            "UPDATE players SET name=? WHERE uid=?",
+            (user.first_name, user.id)
+        )
+
+        return db.execute(
+            "SELECT * FROM players WHERE uid=?",
+            (user.id,)
+        ).fetchone()
+
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    get_player(update.effective_user)
+
+    await update.message.reply_text(
+        "🐥 به دنیای جوجهی خوش اومدی!\n\n"
+        "🎁 موجودی اولیه: ۱۰۰ میلیون جیک\n"
+        "💰 واحد پول: جیک\n\n"
+        "برای دیدن دستورات /help رو بزن."
+    )
+
+
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "🐥 راهنمای جوجهی\n\n"
+        "جیک : دریافت جیک در گروه\n"
+        "/profile : پروفایل شما\n"
+        "/leaderboard : ثروتمندترین افراد گروه\n"
+        "/help : راهنما"
+    )
+
+
+async def profile(update: Update,
